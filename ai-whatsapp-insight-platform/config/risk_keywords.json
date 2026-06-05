@@ -1,0 +1,58 @@
+[
+  {
+    "risk_type": "refund_risk",
+    "name_cn": "退款风险",
+    "keywords": ["refund", "chargeback", "money back", "退款", "退钱", "投诉退款", "iade", "para iadesi"],
+    "severity_default": 5,
+    "suggested_action": "优先私聊核对订单、支付凭证和处理时限，避免退款情绪继续扩散。"
+  },
+  {
+    "risk_type": "angry_user",
+    "name_cn": "强烈不满",
+    "keywords": ["angry", "terrible", "worst", "scam", "never use", "生气", "垃圾服务", "骗子", "再也不用", "berbat", "dolandirici", "sinirliyim"],
+    "severity_default": 4,
+    "suggested_action": "管理员公开安抚并转私聊处理，记录用户诉求和处理结果。"
+  },
+  {
+    "risk_type": "conflict",
+    "name_cn": "用户争吵",
+    "keywords": ["fight", "argue", "shut up", "stop arguing", "吵架", "别吵", "闭嘴", "冲突", "kavga", "tartisma", "sus"],
+    "severity_default": 4,
+    "suggested_action": "及时制止争吵，必要时禁言并将问题转给客服单独跟进。"
+  },
+  {
+    "risk_type": "abuse",
+    "name_cn": "辱骂",
+    "keywords": ["fuck", "idiot", "stupid", "垃圾", "傻", "滚", "aptal", "salak", "siktir"],
+    "severity_default": 4,
+    "suggested_action": "按群规警告或禁言，避免辱骂引发更多用户参与。"
+  },
+  {
+    "risk_type": "spam_ads",
+    "name_cn": "广告 / 垃圾消息",
+    "keywords": ["spam", "advertising", "join my group", "buy now", "telegram", "广告", "推广", "加群", "垃圾消息", "reklam", "gruba gel", "satilik"],
+    "severity_default": 3,
+    "suggested_action": "删除广告并标记发送者，必要时移出群聊。"
+  },
+  {
+    "risk_type": "mass_issue",
+    "name_cn": "疑似群体问题",
+    "keywords": ["everyone", "same problem", "many people", "all devices", "都一样", "很多人", "全部设备", "是不是都", "herkes", "ayni sorun", "tum cihazlar"],
+    "severity_default": 5,
+    "suggested_action": "快速确认是否为服务端或版本问题，并发布群公告同步处理进度。"
+  },
+  {
+    "risk_type": "payment_sensitive",
+    "name_cn": "资金敏感问题",
+    "keywords": ["paid", "charged", "card", "order", "money", "付款", "扣款", "订单", "银行卡", "钱", "odeme", "kart", "para", "siparis"],
+    "severity_default": 4,
+    "suggested_action": "引导用户私聊提交订单号和支付截图，避免公开暴露敏感信息。"
+  },
+  {
+    "risk_type": "account_security",
+    "name_cn": "账号安全问题",
+    "keywords": ["account stolen", "password", "hacked", "login from", "账号被盗", "密码", "盗号", "登录异常", "hesap calindi", "sifre", "hack"],
+    "severity_default": 5,
+    "suggested_action": "立即私聊核验账号归属，提醒用户不要在群内发送密码或验证码。"
+  }
+]

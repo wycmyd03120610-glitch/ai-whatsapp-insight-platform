@@ -1,0 +1,82 @@
+[
+  {
+    "category_id": "device_cannot_open",
+    "name_cn": "设备无法打开",
+    "name_en": "Device cannot open",
+    "name_tr": "Cihaz acilmiyor",
+    "keywords": ["device cannot open", "can't open device", "cannot enter", "stuck loading", "cloud phone cannot open", "设备打不开", "无法打开", "进不去", "启动不了", "云手机打不开", "cihaz acilmiyor", "cihaza giremiyorum", "acilmiyor", "giremiyorum"],
+    "severity_default": 4
+  },
+  {
+    "category_id": "black_screen_or_crash",
+    "name_cn": "黑屏 / 闪退 / 返回桌面",
+    "name_en": "Black screen, crash, or returns to desktop",
+    "name_tr": "Siyah ekran / cokme / masaustune donme",
+    "keywords": ["black screen", "crash", "keeps crashing", "return to desktop", "force close", "闪退", "黑屏", "返回桌面", "崩溃", "siyah ekran", "cokuyor", "crash oluyor", "masaustune donuyor"],
+    "severity_default": 4
+  },
+  {
+    "category_id": "fps_or_lag",
+    "name_cn": "卡顿 / FPS 下降",
+    "name_en": "Lag or FPS drop",
+    "name_tr": "Kasiyor / FPS dusuyor",
+    "keywords": ["lag", "lags", "slow", "fps drop", "low fps", "卡顿", "很卡", "掉帧", "FPS下降", "延迟", "kasiyor", "donuyor", "fps dusuyor", "ping yuksek"],
+    "severity_default": 3
+  },
+  {
+    "category_id": "payment_failed",
+    "name_cn": "支付失败 / 充值未到账 / 退款",
+    "name_en": "Payment failed, top-up not received, or refund",
+    "name_tr": "Odeme basarisiz / yukleme gelmedi / iade",
+    "keywords": ["payment failed", "paid but not received", "top up not arrived", "refund", "chargeback", "充值未到账", "支付失败", "付款失败", "没到账", "退款", "扣款", "odeme basarisiz", "para gitti", "paket gelmedi", "iade", "kart kabul etmiyor"],
+    "severity_default": 4
+  },
+  {
+    "category_id": "vpn_network_ip",
+    "name_cn": "VPN / 网络 / IP 问题",
+    "name_en": "VPN, network, or IP issue",
+    "name_tr": "VPN / ag / IP sorunu",
+    "keywords": ["vpn", "network", "ip", "proxy", "disconnect", "connection failed", "no internet", "网络", "断网", "连不上", "IP", "代理", "VPN", "baglanti", "internet yok", "ip sorunu", "proxy", "vpn calismiyor"],
+    "severity_default": 4
+  },
+  {
+    "category_id": "game_login_issue",
+    "name_cn": "游戏无法登录",
+    "name_en": "Game login issue",
+    "name_tr": "Oyun giris sorunu",
+    "keywords": ["game login", "can't login game", "login failed", "stuck at login", "游戏登录", "游戏进不去", "无法登录游戏", "登录失败", "oyuna giremiyorum", "giris yapamiyorum", "login olmuyor"],
+    "severity_default": 4
+  },
+  {
+    "category_id": "clone_apk_issue",
+    "name_cn": "克隆 / APK / 安装问题",
+    "name_en": "Clone, APK, or install issue",
+    "name_tr": "Klon / APK / kurulum sorunu",
+    "keywords": ["clone", "apk", "install failed", "cannot install", "app not installed", "克隆", "APK", "安装失败", "无法安装", "应用未安装", "klon", "apk kurulmuyor", "kurulum hatasi"],
+    "severity_default": 3
+  },
+  {
+    "category_id": "price_promotion",
+    "name_cn": "价格 / 活动 / 优惠问题",
+    "name_en": "Price, campaign, or discount issue",
+    "name_tr": "Fiyat / kampanya / indirim sorunu",
+    "keywords": ["price", "discount", "promotion", "coupon", "too expensive", "优惠", "价格", "活动", "折扣", "优惠券", "太贵", "fiyat", "indirim", "kampanya", "kupon", "pahali"],
+    "severity_default": 2
+  },
+  {
+    "category_id": "group_management",
+    "name_cn": "群管理 / 争吵 / 广告 / 垃圾消息",
+    "name_en": "Group management, conflict, ads, or spam",
+    "name_tr": "Grup yonetimi / kavga / reklam / spam",
+    "keywords": ["admin", "spam", "advertising", "ad", "fight", "argue", "ban him", "群管理", "管理员", "广告", "垃圾消息", "吵架", "踢人", "reklam", "spam", "kavga", "yonetici", "gruptan at"],
+    "severity_default": 3
+  },
+  {
+    "category_id": "feature_request",
+    "name_cn": "功能建议 / 新需求",
+    "name_en": "Feature request or new demand",
+    "name_tr": "Ozellik istegi / yeni talep",
+    "keywords": ["feature request", "please add", "can you add", "need feature", "建议", "功能建议", "希望增加", "能不能加", "新功能", "需求", "ozellik", "ekleyin", "istek", "talep"],
+    "severity_default": 2
+  }
+]
