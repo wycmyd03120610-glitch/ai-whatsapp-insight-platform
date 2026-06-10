@@ -5,6 +5,7 @@ import type { AiSummary, ChatScenario, ChatType, DateRange, Message, Overview } 
 
 const PAGE_SIZE = 50;
 const ANALYSIS_CLIENT_CACHE_VERSION = "dynamic-topics-v1";
+const ANALYSIS_JOB_TIMEOUT_MS = 15 * 60 * 1000;
 
 export type AnalysisSnapshot = {
   summary: AiSummary | null;
@@ -76,7 +77,11 @@ export function AnalysisProvider({
       ]);
       setJobProgress(job.progress || job.status);
       let currentJob = job;
+      const jobStartedAt = Date.now();
       while (currentJob.status === "queued" || currentJob.status === "running") {
+        if (Date.now() - jobStartedAt > ANALYSIS_JOB_TIMEOUT_MS) {
+          throw new Error("Analysis timed out. Please retry later.");
+        }
         await wait(2000);
         if (requestSeqRef.current !== requestSeq) return;
         currentJob = await aiWhatsappInsightApi.getSummaryJob(importId, currentJob.job_id);

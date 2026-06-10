@@ -274,6 +274,8 @@ function toggleExpanded(setExpandedIds: Dispatch<SetStateAction<Set<number>>>, i
 }
 
 function typeLabel(type: Message["message_type"]) {
+  if (type === "deleted") return "Deleted";
+  if (type === "unknown") return "Unknown";
   if (type === "media") return "媒体";
   if (type === "system") return "系统";
   return "文本";

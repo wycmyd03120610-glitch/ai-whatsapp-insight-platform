@@ -13,6 +13,8 @@ from .parser import ChatParseError, parse_whatsapp_file
 
 
 SUPPORTED_UPLOAD_SUFFIXES = {".txt", ".zip", ".csv", ".xlsx"}
+MAX_UPLOAD_BYTES = 50 * 1024 * 1024
+UPLOAD_READ_CHUNK_BYTES = 1024 * 1024
 
 
 async def process_upload_file(
@@ -40,7 +42,7 @@ async def process_upload_file(
         if suffix not in SUPPORTED_UPLOAD_SUFFIXES:
             raise ChatParseError("Unsupported file format. Supported formats: .txt, .zip, .csv, .xlsx")
 
-        raw_data = await file.read()
+        raw_data = await _read_upload_bytes(file)
         if not raw_data:
             raise ChatParseError("File is empty")
 
@@ -89,7 +91,28 @@ async def process_upload_file(
         import_record.error_message = "Database write failed"
         db.commit()
         db.refresh(import_record)
+    except Exception:
+        db.rollback()
+        import_record = db.get(ImportRecord, import_record.id)
+        import_record.status = "failed"
+        import_record.error_message = "Unexpected upload processing error"
+        db.commit()
+        db.refresh(import_record)
     return import_record
+
+
+async def _read_upload_bytes(file: UploadFile) -> bytes:
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        chunk = await file.read(UPLOAD_READ_CHUNK_BYTES)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > MAX_UPLOAD_BYTES:
+            raise ChatParseError("File is too large. Maximum upload size is 50 MB")
+        chunks.append(chunk)
+    return b"".join(chunks)
 
 
 def _chat_id(import_id: int) -> str:

@@ -17,4 +17,5 @@ frontend/dist/
 frontend/*.tsbuildinfo
 
 .tmp/
+.tmp_pycache/
 *.log

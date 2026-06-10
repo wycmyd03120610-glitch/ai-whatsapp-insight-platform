@@ -41,6 +41,8 @@ class NormalizedImport:
 
 
 ATTEMPTED_ENCODINGS = ("utf-8", "utf-8-sig", "utf-16", "latin-1")
+MAX_ZIP_TEXT_BYTES = 100 * 1024 * 1024
+MAX_PARSED_MESSAGES = 200_000
 
 NEW_MESSAGE_RE = re.compile(
     r"""
@@ -280,6 +282,7 @@ def parse_whatsapp_file(
         raise ChatParseError("Unsupported file format. Supported formats: .txt, .zip, .csv, .xlsx")
 
     if table_rows:
+        _ensure_row_limit(len(table_rows))
         normalized = [
             validate_message_schema(
                 _normalize_table_row(row, chat_id, source_file, index, default_year, created_at),
@@ -291,6 +294,7 @@ def parse_whatsapp_file(
             for index, row in enumerate(table_rows, start=1)
         ]
     else:
+        _ensure_row_limit(len(parsed_messages))
         normalized = normalize_messages(
             parsed_messages,
             chat_id=chat_id,
@@ -377,6 +381,8 @@ def _parse_zip_chat(raw_data: bytes, filename: str, default_year: Optional[int])
         if not txt_names:
             raise ChatParseError("zip archive does not contain a .txt WhatsApp chat export")
         txt_names.sort(key=lambda name: archive.getinfo(name).file_size, reverse=True)
+        if archive.getinfo(txt_names[0]).file_size > MAX_ZIP_TEXT_BYTES:
+            raise ChatParseError("Zip chat text is too large. Maximum extracted text size is 100 MB")
         source_file = f"{filename}:{txt_names[0]}"
         with archive.open(txt_names[0]) as txt_file:
             text = decode_chat_file(txt_file.read())
@@ -395,17 +401,23 @@ def _read_csv_rows(raw_data: bytes) -> list[dict]:
         dialect = csv.excel
     reader = csv.DictReader(io.StringIO(text), dialect=dialect)
     if reader.fieldnames:
-        return [dict(row) for row in reader]
+        rows = [dict(row) for row in reader]
+        _ensure_row_limit(len(rows))
+        return rows
     return []
 
 
 def _read_xlsx_rows(raw_data: bytes) -> list[dict]:
-    with zipfile.ZipFile(io.BytesIO(raw_data)) as archive:
-        shared_strings = _xlsx_shared_strings(archive)
-        sheet_name = _first_xlsx_sheet_name(archive)
-        rows = _xlsx_sheet_rows(archive.read(sheet_name), shared_strings)
+    try:
+        with zipfile.ZipFile(io.BytesIO(raw_data)) as archive:
+            shared_strings = _xlsx_shared_strings(archive)
+            sheet_name = _first_xlsx_sheet_name(archive)
+            rows = _xlsx_sheet_rows(archive.read(sheet_name), shared_strings)
+    except (zipfile.BadZipFile, ElementTree.ParseError, KeyError, IndexError, ValueError) as exc:
+        raise ChatParseError("Invalid xlsx file") from exc
     if not rows:
         return []
+    _ensure_row_limit(max(0, len(rows) - 1))
     headers = [str(cell).strip() for cell in rows[0]]
     return [
         {headers[index] if index < len(headers) and headers[index] else f"column_{index + 1}": value for index, value in enumerate(row)}
@@ -444,6 +456,9 @@ def _xlsx_sheet_rows(sheet_xml: bytes, shared_strings: list[str]) -> list[list[s
     for row in root.findall(".//x:row", namespace):
         values: list[str] = []
         for cell in row.findall("x:c", namespace):
+            col_index = _xlsx_column_index(cell.attrib.get("r", ""))
+            while col_index is not None and len(values) < col_index:
+                values.append("")
             cell_type = cell.attrib.get("t")
             value_node = cell.find("x:v", namespace)
             inline_node = cell.find(".//x:t", namespace)
@@ -453,6 +468,21 @@ def _xlsx_sheet_rows(sheet_xml: bytes, shared_strings: list[str]) -> list[list[s
             values.append(raw_value or "")
         rows.append(values)
     return rows
+
+
+def _xlsx_column_index(cell_ref: str) -> Optional[int]:
+    match = re.match(r"([A-Z]+)", cell_ref.upper())
+    if not match:
+        return None
+    index = 0
+    for char in match.group(1):
+        index = index * 26 + (ord(char) - ord("A") + 1)
+    return index - 1
+
+
+def _ensure_row_limit(count: int) -> None:
+    if count > MAX_PARSED_MESSAGES:
+        raise ChatParseError("Too many messages. Maximum supported rows is 200000")
 
 
 def _normalize_table_row(

@@ -5,6 +5,8 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: 5179,
+    headers: {
+      "Cache-Control": "no-store",
+    },
   },
 });
-

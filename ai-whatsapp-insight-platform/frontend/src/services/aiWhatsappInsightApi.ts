@@ -55,10 +55,10 @@ async function exportResponse(response: { data: Blob; headers: any }, expectedCo
   const contentType = String(response.headers["content-type"] ?? "");
   if (expectedContentType && !contentType.includes(expectedContentType)) {
     const text = await response.data.text();
-    throw new Error(`后端未返回 ${expectedContentType} 文件：${text}`);
+    throw new Error(`Backend did not return a ${expectedContentType} file: ${text}`);
   }
   if (response.data.size === 0) {
-    throw new Error("导出的文件为空");
+    throw new Error("Exported file is empty");
   }
   const disposition = response.headers["content-disposition"] as string | undefined;
   const filenameStar = disposition?.match(/filename\*=UTF-8''([^;]+)/)?.[1];

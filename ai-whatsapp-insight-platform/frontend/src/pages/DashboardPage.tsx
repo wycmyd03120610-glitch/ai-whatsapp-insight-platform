@@ -1,7 +1,8 @@
 import { Download, RefreshCw, Sparkles } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { DrilldownDrawer } from "../components/analysis/DrilldownDrawer";
+import { ChartExportButton } from "../components/charts/ChartExportButton";
 import { ClickableBarChart, ClickableLineChart } from "../components/charts/ClickableCharts";
 import { useDrilldown } from "../hooks/useDrilldown";
 import { aiWhatsappInsightApi } from "../services/aiWhatsappInsightApi";
@@ -17,27 +18,59 @@ export function DashboardPage({ t }: { t: any }) {
   const [senders, setSenders] = useState<string[]>([]);
   const [filterSender, setFilterSender] = useState("all");
   const [senderSearch, setSenderSearch] = useState("");
+  const [senderMenuOpen, setSenderMenuOpen] = useState(false);
   const [filterKeyword, setFilterKeyword] = useState("");
   const [filterAnalysis, setFilterAnalysis] = useState<FilteredMessageAnalysis | null>(null);
   const [filterBusy, setFilterBusy] = useState<"analyze" | "export" | null>(null);
   const [filterError, setFilterError] = useState<string | null>(null);
   const hasFilter = filterSender !== "all" || Boolean(filterKeyword.trim());
+  const senderOptions = useMemo(() => buildSenderOptions(senders, overview, summary, messages), [messages, overview, senders, summary]);
   const senderSearchTerm = normalizeSenderSearch(senderSearch);
   const filteredSenders = useMemo(() => {
-    if (!senderSearchTerm) return senders;
-    return senders.filter((sender) => normalizeSenderSearch(sender).includes(senderSearchTerm));
-  }, [senderSearchTerm, senders]);
+    if (!senderSearchTerm) return senderOptions;
+    return senderOptions.filter((sender) => normalizeSenderSearch(sender).includes(senderSearchTerm));
+  }, [senderOptions, senderSearchTerm]);
   const visibleSenders = filteredSenders.slice(0, 50);
 
   useEffect(() => {
+    let cancelled = false;
     if (!selectedId) {
       setSenders([]);
       setFilterSender("all");
       setSenderSearch("");
+      setSenderMenuOpen(false);
       setFilterAnalysis(null);
-      return;
+      return () => {
+        cancelled = true;
+      };
     }
-    aiWhatsappInsightApi.getSenders(selectedId).then(setSenders).catch(() => setSenders([]));
+    const importId = selectedId;
+    async function loadSenders() {
+      try {
+        const nextSenders = await aiWhatsappInsightApi.getSenders(importId);
+        if (cancelled) return;
+        if (Array.isArray(nextSenders) && nextSenders.some(isSelectableSender)) {
+          setSenders(nextSenders.filter(isSelectableSender));
+          return;
+        }
+      } catch {
+        // Fall back to message-derived senders below.
+      }
+
+      try {
+        const nextMessages = await aiWhatsappInsightApi.getMessages(importId, { page: 1, page_size: 200 });
+        if (!cancelled) {
+          setSenders(uniqueSenders(nextMessages.items.map((message) => message.sender)));
+        }
+      } catch {
+        if (!cancelled) setSenders([]);
+      }
+    }
+
+    loadSenders();
+    return () => {
+      cancelled = true;
+    };
   }, [selectedId]);
 
   function filterParams() {
@@ -57,7 +90,7 @@ export function DashboardPage({ t }: { t: any }) {
       const result = await aiWhatsappInsightApi.exportFilteredMessagesExcel(selectedId, filterParams());
       downloadBlob(result.blob, result.filename || `filtered-messages-${selectedId}.xlsx`);
     } catch (error: any) {
-      setFilterError(error?.response?.data?.detail ?? copy.filterExportFailed);
+      setFilterError(errorMessage(error, copy.filterExportFailed));
     } finally {
       setFilterBusy(null);
     }
@@ -72,7 +105,7 @@ export function DashboardPage({ t }: { t: any }) {
       setFilterAnalysis(result);
     } catch (error: any) {
       setFilterAnalysis(null);
-      setFilterError(error?.response?.data?.detail ?? copy.filterAnalyzeFailed);
+      setFilterError(errorMessage(error, copy.filterAnalyzeFailed));
     } finally {
       setFilterBusy(null);
     }
@@ -97,6 +130,9 @@ export function DashboardPage({ t }: { t: any }) {
   function selectFilterSender(sender: string) {
     setFilterSender(sender);
     setSenderSearch(sender === "all" ? "" : sender);
+    setSenderMenuOpen(false);
+    setFilterError(null);
+    setFilterAnalysis(null);
   }
 
   return (
@@ -123,7 +159,7 @@ export function DashboardPage({ t }: { t: any }) {
         })}
       </section>
 
-      <section className="dashboard-card filter-analysis-panel">
+      <section className={`dashboard-card filter-analysis-panel ${senderMenuOpen ? "menu-open" : ""}`}>
         <div className="card-heading">
           <div>
             <span>{copy.filterEyebrow}</span>
@@ -133,26 +169,47 @@ export function DashboardPage({ t }: { t: any }) {
         <div className="filter-analysis-controls">
           <label>
             <span>{copy.filterSender}</span>
-            <div className="sender-combobox">
+            <div className={`sender-combobox ${senderMenuOpen ? "open" : ""}`}>
               <input
                 value={senderSearch}
                 onChange={(event) => {
                   setSenderSearch(event.target.value);
                   if (!event.target.value.trim()) setFilterSender("all");
+                  setSenderMenuOpen(true);
                 }}
-                onFocus={() => setSenderSearch(filterSender === "all" ? senderSearch : filterSender)}
+                onClick={() => setSenderMenuOpen(true)}
+                onFocus={() => {
+                  setSenderMenuOpen(true);
+                  setSenderSearch(filterSender === "all" ? senderSearch : filterSender);
+                }}
+                onBlur={() => window.setTimeout(() => setSenderMenuOpen(false), 120)}
                 placeholder={filterSender === "all" ? copy.senderSearchPlaceholder : filterSender}
               />
               <div className="sender-combobox-menu">
-                <button type="button" className={filterSender === "all" ? "active" : ""} onMouseDown={() => selectFilterSender("all")}>
+                <button
+                  type="button"
+                  className={filterSender === "all" ? "active" : ""}
+                  onMouseDown={(event) => {
+                    event.preventDefault();
+                    selectFilterSender("all");
+                  }}
+                >
                   {copy.allSenders}
                 </button>
                 {visibleSenders.map((sender) => (
-                  <button type="button" className={filterSender === sender ? "active" : ""} key={sender} onMouseDown={() => selectFilterSender(sender)}>
+                  <button
+                    type="button"
+                    className={filterSender === sender ? "active" : ""}
+                    key={sender}
+                    onMouseDown={(event) => {
+                      event.preventDefault();
+                      selectFilterSender(sender);
+                    }}
+                  >
                     {sender}
                   </button>
                 ))}
-                {senderSearchTerm && !visibleSenders.length && <span>{copy.noSenderMatches}</span>}
+                {!visibleSenders.length && <span>{copy.noSenderMatches}</span>}
               </div>
             </div>
           </label>
@@ -160,11 +217,11 @@ export function DashboardPage({ t }: { t: any }) {
             <span>{copy.filterKeyword}</span>
             <input value={filterKeyword} onChange={(event) => setFilterKeyword(event.target.value)} placeholder={copy.keywordPlaceholder} />
           </label>
-          <button className="secondary-button" type="button" disabled={!hasFilter || filterBusy === "export"} onClick={exportFilteredMessages}>
+          <button className="secondary-button" type="button" disabled={!selectedId || !hasFilter || filterBusy !== null} onClick={exportFilteredMessages}>
             <Download size={16} />
             {filterBusy === "export" ? copy.exporting : copy.exportFiltered}
           </button>
-          <button className="primary-button" type="button" disabled={!hasFilter || filterBusy === "analyze"} onClick={analyzeFilteredMessages}>
+          <button className="primary-button" type="button" disabled={!selectedId || !hasFilter || filterBusy !== null} onClick={analyzeFilteredMessages}>
             <Sparkles size={16} />
             {filterBusy === "analyze" ? copy.analyzing : copy.analyzeFiltered}
           </button>
@@ -230,7 +287,7 @@ export function DashboardPage({ t }: { t: any }) {
           </div>
         </div>
         <div className="dashboard-chart-grid">
-          <DashboardChartCard title={copy.dailyTrend} subtitle={copy.dailyTrendHint} wide>
+          <DashboardChartCard title={copy.dailyTrend} subtitle={copy.dailyTrendHint} rows={dashboard.dailyTrend} copy={copy} chartType="line" wide>
             {dashboard.dailyTrend.length ? (
               <ClickableLineChart data={dashboard.dailyTrend} onSelect={openChart} valueLabel={copy.messages} sparseTicks />
             ) : (
@@ -238,7 +295,7 @@ export function DashboardPage({ t }: { t: any }) {
             )}
           </DashboardChartCard>
 
-          <DashboardChartCard title={copy.userRank} subtitle={copy.userRankHint}>
+          <DashboardChartCard title={copy.userRank} subtitle={copy.userRankHint} rows={dashboard.userSpeechRank} copy={copy}>
             {dashboard.userSpeechRank.length ? (
               <ClickableBarChart data={dashboard.userSpeechRank} onSelect={openChart} valueLabel={copy.messages} />
             ) : (
@@ -246,7 +303,7 @@ export function DashboardPage({ t }: { t: any }) {
             )}
           </DashboardChartCard>
 
-          <DashboardChartCard title={copy.hourlyActive} subtitle={copy.hourlyActiveHint}>
+          <DashboardChartCard title={copy.hourlyActive} subtitle={copy.hourlyActiveHint} rows={dashboard.hourlyActivity} copy={copy}>
             {dashboard.hourlyActivity.length ? (
               <ClickableBarChart data={dashboard.hourlyActivity} onSelect={openChart} valueLabel={copy.messages} sparseTicks />
             ) : (
@@ -254,7 +311,7 @@ export function DashboardPage({ t }: { t: any }) {
             )}
           </DashboardChartCard>
 
-          <DashboardChartCard title={copy.topicFocus} subtitle={copy.topicFocusHint}>
+          <DashboardChartCard title={copy.topicFocus} subtitle={copy.topicFocusHint} rows={dashboard.topicConcentration} copy={copy}>
             {dashboard.topicConcentration.length ? (
               <ClickableBarChart data={dashboard.topicConcentration} onSelect={openChart} valueLabel={copy.mentions} />
             ) : (
@@ -262,7 +319,7 @@ export function DashboardPage({ t }: { t: any }) {
             )}
           </DashboardChartCard>
 
-          <DashboardChartCard title={copy.keywords} subtitle={copy.keywordsHint}>
+          <DashboardChartCard title={copy.keywords} subtitle={copy.keywordsHint} rows={dashboard.highFrequencyKeywords} copy={copy}>
             {dashboard.highFrequencyKeywords.length ? (
               <ClickableBarChart data={dashboard.highFrequencyKeywords} onSelect={openChart} valueLabel={copy.mentions} />
             ) : (
@@ -332,14 +389,34 @@ function normalizeSummaryText(text: string, t: any) {
   return compact.length > 500 ? `${compact.slice(0, 497)}...` : compact;
 }
 
-function DashboardChartCard({ title, subtitle, wide = false, children }: { title: string; subtitle: string; wide?: boolean; children: ReactNode }) {
+function DashboardChartCard({
+  title,
+  subtitle,
+  rows,
+  copy,
+  chartType = "bar",
+  wide = false,
+  children,
+}: {
+  title: string;
+  subtitle: string;
+  rows: ChartDatum[];
+  copy: ReturnType<typeof dashboardCopy>;
+  chartType?: "bar" | "line";
+  wide?: boolean;
+  children: ReactNode;
+}) {
+  const chartRef = useRef<HTMLDivElement | null>(null);
   return (
     <article className={`dashboard-chart-card ${wide ? "wide" : ""}`}>
       <div className="dashboard-chart-title">
-        <h3>{title}</h3>
-        <p>{subtitle}</p>
+        <div>
+          <h3>{title}</h3>
+          <p>{subtitle}</p>
+        </div>
+        <ChartExportButton chartRef={chartRef} rows={rows} title={title} chartType={chartType} exportLabel={copy.exportChart} imageLabel={copy.exportImage} excelLabel={copy.exportExcel} />
       </div>
-      {children}
+      <div className="chart-export-target" ref={chartRef}>{children}</div>
     </article>
   );
 }
@@ -380,6 +457,47 @@ function cleanParams(params: Record<string, string>) {
   return Object.fromEntries(Object.entries(params).filter(([, value]) => Boolean(value)));
 }
 
+function buildSenderOptions(senders: string[], overview: any, summary: any, messages: Array<{ sender: string | null }>) {
+  const weighted = new Map<string, number>();
+  const add = (sender: unknown, weight = 0) => {
+    const normalized = String(sender ?? "").trim();
+    if (!isSelectableSender(normalized)) return;
+    weighted.set(normalized, Math.max(weighted.get(normalized) ?? 0, weight));
+  };
+
+  senders.forEach((sender, index) => add(sender, 100000 - index));
+  addSenderCounts(weighted, overview?.sender_counts);
+  addSenderCounts(weighted, summary?.raw_statistics?.sender_counts);
+  addSenderCounts(weighted, summary?.group_overview?.sender_counts);
+  messages.forEach((message) => add(message.sender, 1));
+
+  return Array.from(weighted.entries())
+    .sort((left, right) => right[1] - left[1] || left[0].localeCompare(right[0]))
+    .map(([sender]) => sender);
+}
+
+function addSenderCounts(target: Map<string, number>, counts: unknown) {
+  if (!counts || typeof counts !== "object") return;
+  Object.entries(counts as Record<string, unknown>).forEach(([sender, count]) => {
+    if (!isSelectableSender(sender)) return;
+    const numericCount = Number(count);
+    target.set(sender, Math.max(target.get(sender) ?? 0, Number.isFinite(numericCount) ? numericCount : 0));
+  });
+}
+
+function uniqueSenders(values: Array<string | null | undefined>) {
+  return Array.from(new Set(values.map((value) => String(value ?? "").trim()).filter(isSelectableSender)));
+}
+
+function isSelectableSender(sender: string | null | undefined) {
+  const normalized = String(sender ?? "").trim().toLowerCase();
+  return !["", "system", "unknown"].includes(normalized);
+}
+
+function errorMessage(error: any, fallback: string) {
+  return error?.response?.data?.detail ?? error?.message ?? fallback;
+}
+
 function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
@@ -397,13 +515,11 @@ function formatSampleTime(value: string) {
 }
 
 function normalizeSenderSearch(value: string) {
-  return value.toLowerCase().replace(/[^\d+a-z]/g, "");
+  return value.toLowerCase().normalize("NFKC").replace(/\s+/g, "");
 }
 
 function dashboardCopy() {
-  const zh = document.documentElement.lang.toLowerCase().startsWith("zh");
-  return zh
-    ? {
+  return {
         filterEyebrow: "筛选分析",
         filterTitle: "按用户或关键词筛选聊天记录",
         filterSender: "发言人",
@@ -439,42 +555,8 @@ function dashboardCopy() {
         noDrilldown: "暂无可追踪来源。",
         messages: "消息数",
         mentions: "提及数",
-      }
-    : {
-        filterEyebrow: "Filtered analysis",
-        filterTitle: "Filter chat records by user or keyword",
-        filterSender: "Sender",
-        filterKeyword: "Keyword",
-        allSenders: "All senders",
-        senderSearchPlaceholder: "Search by number",
-        noSenderMatches: "No matching senders",
-        keywordPlaceholder: "Enter a keyword, e.g. price / refund / bug",
-        exportFiltered: "Export filtered records",
-        analyzeFiltered: "Analyze filtered content",
-        exporting: "Exporting...",
-        analyzing: "Analyzing...",
-        filterHint: "Choose a sender or enter a keyword before exporting or analyzing.",
-        filterExportFailed: "Filtered record export failed.",
-        filterAnalyzeFailed: "Filtered content analysis failed.",
-        matchedMessages: "Matched messages",
-        noFilterSummary: "No filtered analysis summary yet.",
-        systemSender: "System",
-        commandCenterEyebrow: "Integrated analysis",
-        commandCenterTitle: "High-value signals at a glance",
-        userRank: "User message ranking",
-        userRankHint: "See who drives the discussion and whether speech is concentrated.",
-        dailyTrend: "Daily message trend",
-        dailyTrendHint: "Find peaks and drops that deserve review.",
-        hourlyActive: "24-hour activity",
-        hourlyActiveHint: "Identify the best windows for monitoring, replies, or operations.",
-        topicFocus: "Topic / issue concentration",
-        topicFocusHint: "See the most concentrated issues or topics.",
-        keywords: "High-frequency keywords",
-        keywordsHint: "Understand repeated words and demand signals.",
-        sourceDetails: "Source tracking",
-        viewSource: "View source sentences and evidence",
-        noDrilldown: "No source details available.",
-        messages: "messages",
-        mentions: "mentions",
+        exportChart: "导出图表",
+        exportImage: "导出图片",
+        exportExcel: "导出 Excel",
       };
 }

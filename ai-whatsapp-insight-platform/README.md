@@ -111,6 +111,10 @@ Sample WhatsApp exports for local testing are available in:
 backend/sample_data/
 ```
 
+## 中文使用指南
+
+中文版使用指南见 `USER_GUIDE_ZH.md`。
+
 ## Security Notes
 
 - Do not commit `.env`, uploaded chat exports, generated reports, local databases, virtual environments, or dependency folders.

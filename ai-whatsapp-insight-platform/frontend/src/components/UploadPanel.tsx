@@ -99,7 +99,7 @@ export function UploadPanel({ onUpload, error, onViewAnalysis, copy }: Props) {
       <input
         ref={inputRef}
         type="file"
-        accept=".txt,.zip"
+        accept=".txt,.zip,.csv,.xlsx"
         multiple
         hidden
         onChange={(event) => handleFiles(event.target.files)}

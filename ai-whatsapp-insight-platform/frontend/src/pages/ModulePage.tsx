@@ -1,6 +1,7 @@
-import { useMemo } from "react";
+import { useMemo, useRef } from "react";
 import type { ReactNode } from "react";
 import { DrilldownDrawer } from "../components/analysis/DrilldownDrawer";
+import { ChartExportButton } from "../components/charts/ChartExportButton";
 import { ClickableBarChart, ClickableLineChart } from "../components/charts/ClickableCharts";
 import { useDrilldown } from "../hooks/useDrilldown";
 import {
@@ -70,31 +71,19 @@ export function ModulePage({ kind, locale: localeProp }: { kind: ModuleKind; loc
       </section>
 
       <section className="module-grid">
-        <article className="dashboard-card module-chart-card">
-          <div className="card-heading module-chart-heading">
-            <div>
-              <h2>{model.primaryTitle ?? copy.primarySignal}</h2>
-              {model.primaryDescription && <p>{model.primaryDescription}</p>}
-            </div>
-          </div>
+        <ModuleChartCard title={model.primaryTitle ?? copy.primarySignal} description={model.primaryDescription} rows={model.primaryChart} chartType={useLine ? "line" : "bar"} copy={copy}>
           <ChartGuide content={model.primaryDescription} readHint={model.primaryReadHint} copy={copy} />
           {model.primaryChart.length ? (
             useLine ? <ClickableLineChart data={model.primaryChart} onSelect={openChart} valueLabel={copy.valueLabel} sparseTicks={sparsePrimaryTicks} /> : <ClickableBarChart data={model.primaryChart} onSelect={openChart} valueLabel={copy.valueLabel} sparseTicks={sparsePrimaryTicks} />
           ) : (
             <p className="dashboard-table-empty">{model.emptyText}</p>
           )}
-        </article>
+        </ModuleChartCard>
 
-        <article className="dashboard-card module-chart-card">
-          <div className="card-heading module-chart-heading">
-            <div>
-              <h2>{model.secondaryTitle ?? copy.breakdown}</h2>
-              {model.secondaryDescription && <p>{model.secondaryDescription}</p>}
-            </div>
-          </div>
+        <ModuleChartCard title={model.secondaryTitle ?? copy.breakdown} description={model.secondaryDescription} rows={model.secondaryChart} chartType="bar" copy={copy}>
           <ChartGuide content={model.secondaryDescription} readHint={model.secondaryReadHint} copy={copy} />
           {model.secondaryChart.length ? <ClickableBarChart data={model.secondaryChart} onSelect={openChart} valueLabel={copy.valueLabel} sparseTicks={sparseSecondaryTicks} /> : <p className="dashboard-table-empty">{model.emptyText}</p>}
-        </article>
+        </ModuleChartCard>
       </section>
 
       <section className="dashboard-card">
@@ -119,7 +108,7 @@ export function ModulePage({ kind, locale: localeProp }: { kind: ModuleKind; loc
 function buildModel(kind: ModuleKind, summary: any, overview: any, locale: AnalysisLocale, messages: any[]): ModuleModel {
   if (kind === "conversation") return buildConversationModel(summary, overview, locale);
   if (kind === "emotion") return buildEmotionModel(summary, locale);
-  if (kind === "users") return buildUsersModel(summary, overview, locale);
+  if (kind === "users") return buildUsersModel(summary, overview, locale, messages);
   if (kind === "risk") return buildRiskModel(summary, locale);
   if (kind === "trend") return buildTrendModel(summary, overview, locale, messages);
   if (kind === "action") return buildActionModel(summary, locale, messages);
@@ -140,9 +129,11 @@ function toDrilldownRows(value: unknown): Array<Record<string, ReactNode>> {
 function normalizeEvidenceRow(value: any) {
   if (typeof value === "string") return { evidence: value };
   return {
+    message_id: value?.message_id ?? value?.id ?? "-",
     timestamp: value?.timestamp ?? "-",
     sender: value?.sender ?? "-",
     message: value?.excerpt ?? value?.content ?? value?.text ?? "-",
+    source: value?.source_file ?? value?.source ?? "-",
   };
 }
 
@@ -164,6 +155,36 @@ function ChartGuide({ content, readHint, copy }: { content?: string; readHint?: 
   );
 }
 
+function ModuleChartCard({
+  title,
+  description,
+  rows,
+  chartType,
+  copy,
+  children,
+}: {
+  title: string;
+  description?: string;
+  rows: ChartDatum[];
+  chartType: "bar" | "line";
+  copy: typeof PAGE_COPY.en | typeof PAGE_COPY.zh;
+  children: ReactNode;
+}) {
+  const chartRef = useRef<HTMLDivElement | null>(null);
+  return (
+    <article className="dashboard-card module-chart-card">
+      <div className="card-heading module-chart-heading">
+        <div>
+          <h2>{title}</h2>
+          {description && <p>{description}</p>}
+        </div>
+        <ChartExportButton chartRef={chartRef} rows={rows} title={title} chartType={chartType} exportLabel={copy.exportChart} imageLabel={copy.exportImage} excelLabel={copy.exportExcel} />
+      </div>
+      <div className="chart-export-target" ref={chartRef}>{children}</div>
+    </article>
+  );
+}
+
 function currentLocale(): AnalysisLocale {
   return document.documentElement.lang.toLowerCase().startsWith("zh") ? "zh" : "en";
 }
@@ -178,6 +199,9 @@ const PAGE_COPY = {
     valueLabel: "value",
     chartContent: "Content",
     howToRead: "How to read",
+    exportChart: "Export chart",
+    exportImage: "Export image",
+    exportExcel: "Export Excel",
   },
   zh: {
     primarySignal: "核心信号",
@@ -188,5 +212,8 @@ const PAGE_COPY = {
     valueLabel: "数值",
     chartContent: "图表内容",
     howToRead: "怎么看",
+    exportChart: "导出图表",
+    exportImage: "导出图片",
+    exportExcel: "导出 Excel",
   },
 } as const;

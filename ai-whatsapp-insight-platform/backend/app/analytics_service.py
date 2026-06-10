@@ -1749,7 +1749,9 @@ def _build_user_portraits(messages: list[Message], sender_counter: Counter[str])
     for sender, sender_messages in by_sender.items():
         for message in sender_messages:
             lowered = message.content.lower()
-            problem_scores[sender] += len(classify_issue(message.content))
+            issues = classify_issue(message.content)
+            if issues:
+                problem_scores[sender] += len(issues)
             labels = classify_sentiment(message.content)
             emotion_scores[sender] += int("愤怒" in labels or "焦虑" in labels or "投诉" in labels)
             support_scores[sender] += int(any(term in lowered for term in SUPPORT_TERMS))
@@ -1773,7 +1775,7 @@ def _build_user_portraits(messages: list[Message], sender_counter: Counter[str])
             "发言极少，属于低参与用户",
             reverse=False,
         ),
-        "problem_users": _rank_users_by_score(
+        "problem_users": _rank_problem_users(
             by_sender,
             sender_counter,
             problem_scores,
@@ -2456,7 +2458,7 @@ def _rank_users_by_score(
 ) -> list[dict]:
     users = [
         {
-            **_user_item(sender, sender_messages, sender_counter[sender], reason),
+            **_user_item(sender, sender_messages, sender_counter[sender], reason, _scored_evidence(sender_messages, scores[sender])),
             "score": score,
         }
         for sender, score in scores.items()
@@ -2466,7 +2468,47 @@ def _rank_users_by_score(
     return sorted(users, key=lambda item: (item["score"], item["message_count"]), reverse=True)[:5]
 
 
-def _user_item(sender: str, sender_messages: list[Message], count: int, reason: str) -> dict:
+def _rank_problem_users(
+    by_sender: dict[str, list[Message]],
+    sender_counter: Counter[str],
+    scores: Counter[str],
+    reason: str,
+) -> list[dict]:
+    users = []
+    for sender, score in scores.items():
+        issue_messages = [message for message in by_sender[sender] if classify_issue(message.content)]
+        if not issue_messages:
+            continue
+        issue_ratio = len(issue_messages) / max(1, sender_counter[sender])
+        if score < 2 and issue_ratio < 0.4:
+            continue
+        issue_counts = Counter(issue for message in issue_messages for issue in classify_issue(message.content))
+        dominant_issue = issue_counts.most_common(1)[0][0] if issue_counts else reason
+        users.append(
+            {
+                **_user_item(
+                    sender,
+                    by_sender[sender],
+                    sender_counter[sender],
+                    f"{dominant_issue}: {len(issue_messages)} related messages",
+                    issue_messages,
+                ),
+                "evidence": [_evidence(message) for message in issue_messages[:5]],
+                "score": score,
+                "issue_count": len(issue_messages),
+                "issue_ratio": round(issue_ratio, 2),
+            }
+        )
+    return sorted(users, key=lambda item: (item["score"], item["issue_count"], item["message_count"]), reverse=True)[:5]
+
+
+def _scored_evidence(sender_messages: list[Message], score: int) -> list[Message]:
+    if score <= 0:
+        return sender_messages[:3]
+    return sender_messages[: min(5, max(1, score))]
+
+
+def _user_item(sender: str, sender_messages: list[Message], count: int, reason: str, evidence_messages: list[Message] | None = None) -> dict:
     return {
         "username": sender,
         "reason": reason,

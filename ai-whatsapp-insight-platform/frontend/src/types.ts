@@ -2,7 +2,7 @@ export interface ImportRecord {
   id: number;
   original_filename: string;
   saved_path: string;
-  source_type: "txt" | "zip";
+  source_type: "txt" | "zip" | "csv" | "xlsx" | "unknown";
   status: "pending" | "success" | "failed";
   chat_type: ChatType;
   message_count: number;
@@ -42,11 +42,13 @@ export interface BatchUploadResponse {
 export interface Message {
   id: number;
   import_id: number;
+  message_id?: string | null;
   timestamp: string;
   sender: string | null;
   content: string;
-  message_type: "text" | "media" | "system";
+  message_type: "text" | "media" | "system" | "deleted" | "unknown";
   has_media: boolean;
+  source_file?: string | null;
   raw_line: string;
 }
 

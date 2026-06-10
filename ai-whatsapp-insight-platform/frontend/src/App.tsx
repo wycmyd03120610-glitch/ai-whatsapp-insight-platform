@@ -3,8 +3,6 @@ import {
   AlertTriangle,
   BarChart3,
   Bot,
-  Download,
-  Globe2,
   LayoutDashboard,
   LineChart as LineChartIcon,
   RefreshCw,
@@ -21,7 +19,7 @@ import { AnalysisProvider, useAnalysis } from "./store/analysisStore";
 import type { AiSummary, BatchUploadResult, ChatScenario, ChatType, DateRange, ImportRecord, Message, Overview } from "./types";
 
 const PAGE_SIZE = 50;
-const LANGUAGE_STORAGE_KEY = "ai-whatsapp-insight-language";
+const APP_LOCALE = "zh" as const;
 
 const ROUTES = [
   { path: "/dashboard", labelKey: "dashboard", titleKey: "dashboard", icon: LayoutDashboard },
@@ -31,21 +29,21 @@ const ROUTES = [
   { path: "/trends", labelKey: "trends", titleKey: "trends", icon: LineChartIcon },
 ] as const;
 
-const SCENARIO_OPTIONS: Array<{ value: ChatScenario; en: string; zh: string }> = [
-  { value: "auto", en: "Auto detect", zh: "自动识别" },
-  { value: "customer_private_chat", en: "1V1 customer chat", zh: "1V1 客户对话" },
-  { value: "official_support_group", en: "Official support / complaints", zh: "官方支持 / 客诉群" },
-  { value: "game_trade_group", en: "Game trade group", zh: "游戏交易群" },
-  { value: "game_community_group", en: "Game community", zh: "游戏社群" },
-  { value: "kol_cooperation", en: "KOL / business", zh: "KOL / 商务合作" },
-  { value: "unknown", en: "Other / unknown", zh: "其它 / 未知" },
+const SCENARIO_OPTIONS: Array<{ value: ChatScenario; zh: string }> = [
+  { value: "auto", zh: "自动识别" },
+  { value: "customer_private_chat", zh: "1V1 客户对话" },
+  { value: "official_support_group", zh: "官方支持 / 客诉群" },
+  { value: "game_trade_group", zh: "游戏交易群" },
+  { value: "game_community_group", zh: "游戏社群" },
+  { value: "kol_cooperation", zh: "KOL / 商务合作" },
+  { value: "unknown", zh: "其它 / 未知" },
 ];
 
-const DATE_RANGE_SHORTCUTS: Array<{ days: number; en: string; zh: string }> = [
-  { days: 3, en: "Last 3 days", zh: "\u6700\u8fd1\u4e09\u5929" },
-  { days: 7, en: "Last 7 days", zh: "\u6700\u8fd1 7 \u5929" },
-  { days: 15, en: "Last 15 days", zh: "\u6700\u8fd1 15 \u5929" },
-  { days: 30, en: "Last 30 days", zh: "\u6700\u8fd1 30 \u5929" },
+const DATE_RANGE_SHORTCUTS: Array<{ days: number; zh: string }> = [
+  { days: 3, zh: "\u6700\u8fd1\u4e09\u5929" },
+  { days: 7, zh: "\u6700\u8fd1 7 \u5929" },
+  { days: 15, zh: "\u6700\u8fd1 15 \u5929" },
+  { days: 30, zh: "\u6700\u8fd1 30 \u5929" },
 ];
 
 const DashboardPage = lazy(() => import("./pages/DashboardPage"));
@@ -55,8 +53,7 @@ const RiskPage = lazy(() => import("./pages/RiskPage"));
 const TrendPage = lazy(() => import("./pages/TrendPage"));
 
 type AppRoute = (typeof ROUTES)[number]["path"];
-type Language = "en" | "zh";
-type UiText = typeof UI_TEXT.en;
+type UiText = typeof UI_TEXT.zh;
 type Tone = "green" | "red" | "orange" | "blue";
 type KpiMetric = { label: string; value: string; detail: string; criteria?: string; tone: Tone; icon: typeof Activity };
 type TopicItem = { name: string; count: number };
@@ -72,18 +69,6 @@ type DashboardModel = {
 };
 
 const UI_TEXT = {
-  en: {
-    dashboard: "Dashboard", conversation: "Conversation", conversationTitle: "Conversation Intelligence", users: "Users", usersTitle: "User Intelligence", risk: "Risk", trends: "Trends", actions: "Actions", reports: "Reports",
-    brandSubtitle: "Analysis workspace", language: "Language", import: "Import", selectImport: "Select an import", scenarioType: "Conversation type", dateRange: "Date range", apply: "Apply", clear: "Clear", noImportSelected: "No import selected", export: "Export",
-    loadImportsFailed: "Could not load imports. Check that the backend is running.", analysisFailed: "Analysis failed.", exportFailed: "Export failed. Generate a report first and try again.", deleteImportFailed: "Delete failed. Please try again.", endDateBeforeStart: "End date cannot be before start date.",
-    uploadTimeout: "Upload timed out: the backend did not respond. Confirm the backend service is running and try again.", backendNetworkError: "Cannot connect to the backend service. Confirm http://localhost:8721 is reachable.", uploadFailed: "Upload failed.",
-    aiInsight: "AI insight", writtenSummary: "Text summary", refreshAnalysis: "Refresh analysis", groupPurpose: "Group purpose", totalMessages: "Total messages", activeDays: "Active days", peakHours: "Peak hours",
-    riskSignals: "Risk Signals", type: "Type", level: "Level", evidence: "Evidence", topics: "Topics", noTopicData: "No topic data yet.", noActionData: "No action data yet.", recentMessages: "Recent Messages", loadedMessages: "Loaded messages",
-    collapseSummary: "Collapse summary", expandSummary: "Expand full summary", noSummary: "No AI summary available.", uploadEmptyTitle: "Upload a WhatsApp export to begin", uploadEmptyBody: "Select an existing import from the sidebar or upload a new chat file. The dashboard stays empty until an import is selected and analyzed.",
-    noAnalysisTitle: "No analysis yet", noAnalysisBody: (name: string) => name + " is selected. Generate an AI report to populate dashboard metrics, risks, trends, and actions.", generateAnalysis: "Generate analysis", placeholderBody: (name: string) => name + " has analysis data, but this page is not wired to a dedicated view yet.", noData: "No data yet.",
-    activity: "Activity", activityDetail: "Backend activity score", activityCriteria: "Score range 0-100. It combines average daily messages, number of active days, and burst activity bonuses.", engagement: "Engagement", engagementCriteria: "Score range 0-100. It combines participant count, message volume, question ratio, and whether messages are balanced across users.", participants: (count: number) => count + " participants", messages: "Messages", importedData: "Imported data", messagesCriteria: "The total number of messages in the current import and selected date range.", deleteCurrentImport: "Delete current import", deleteImportConfirm: (name: string) => `Delete "${name}"? This will remove the imported chat, parsed messages, and analysis cache.`, suggestion: "Suggestion", action: "Action", opportunity: "Opportunity",
-    upload: { waiting: "Waiting", uploading: "Uploading", success: "Parsed", failed: "Failed", noResult: "No upload result returned.", title: "Upload WhatsApp chat export", description: "Drag .txt or .zip files here, or choose files to upload. Batch import is supported.", chooseFile: "Choose files", uploadingButton: "Uploading...", clearResults: "Clear results", messages: "messages", participants: "participants", completed: "Parsed successfully. You can open analysis.", successPrefix: "Parsed", successMiddle: "messages and identified", successSuffix: "participants.", viewAnalysis: "View analysis" },
-  },
   zh: {
     dashboard: "\u4eea\u8868\u76d8", conversation: "\u4f1a\u8bdd", conversationTitle: "\u4f1a\u8bdd\u6d1e\u5bdf", users: "\u7528\u6237", usersTitle: "\u7528\u6237\u6d1e\u5bdf", risk: "\u98ce\u9669", trends: "\u8d8b\u52bf", actions: "\u884c\u52a8", reports: "\u62a5\u544a",
     brandSubtitle: "\u5206\u6790\u5de5\u4f5c\u53f0", language: "\u8bed\u8a00", import: "\u5bfc\u5165\u8bb0\u5f55", selectImport: "\u9009\u62e9\u5bfc\u5165\u8bb0\u5f55", scenarioType: "\u5bf9\u8bdd\u7c7b\u578b", dateRange: "\u65e5\u671f\u8303\u56f4", apply: "\u5e94\u7528", clear: "\u6e05\u7a7a", noImportSelected: "\u672a\u9009\u62e9\u5bfc\u5165\u8bb0\u5f55", export: "\u5bfc\u51fa",
@@ -123,10 +108,6 @@ function toDateInputValue(value: Date) {
 
 export function App() {
   const [activeRoute, setActiveRoute] = useState<AppRoute>(() => currentRoute());
-  const [language, setLanguage] = useState<Language>(() => {
-    const saved = window.localStorage.getItem(LANGUAGE_STORAGE_KEY);
-    return saved === "zh" || saved === "en" ? saved : "zh";
-  });
   const [imports, setImports] = useState<ImportRecord[]>([]);
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [overview, setOverview] = useState<Overview | null>(null);
@@ -144,9 +125,8 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    window.localStorage.setItem(LANGUAGE_STORAGE_KEY, language);
-    document.documentElement.lang = language === "zh" ? "zh-CN" : "en";
-  }, [language]);
+    document.documentElement.lang = "zh-CN";
+  }, []);
 
   useEffect(() => {
     const onPopState = () => setActiveRoute(currentRoute());
@@ -225,23 +205,6 @@ export function App() {
     }
   }
 
-  async function exportReport() {
-    if (!selectedId) return;
-    try {
-      const result = await aiWhatsappInsightApi.exportExcel(selectedId);
-      const url = URL.createObjectURL(result.blob);
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = result.filename || `whatsapp-report-${selectedId}.xlsx`;
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 10000);
-    } catch {
-      setError(t.exportFailed);
-    }
-  }
-
   async function deleteSelectedImport() {
     const record = selectedImport;
     if (!record || deletingImport) return;
@@ -287,7 +250,7 @@ export function App() {
 
   const selectedImport = imports.find((item) => item.id === selectedId) ?? null;
   const routeMeta = ROUTES.find((route) => route.path === activeRoute) ?? ROUTES[0];
-  const t = UI_TEXT[language];
+  const t = UI_TEXT.zh;
   const dashboard = useMemo(() => buildDashboardModel(summary, overview, messages, t), [summary, overview, messages, t]);
 
   return (
@@ -312,15 +275,6 @@ export function App() {
 
         <div className="sidebar-bottom">
           <div className="sidebar-control">
-            <label>{t.language}</label>
-            <div className="language-toggle">
-              <Globe2 size={16} />
-              <button className={language === "zh" ? "active" : ""} onClick={() => setLanguage("zh")}>中文</button>
-              <button className={language === "en" ? "active" : ""} onClick={() => setLanguage("en")}>EN</button>
-            </div>
-          </div>
-
-          <div className="sidebar-control">
             <label>{t.import}</label>
             <select value={selectedId ?? ""} onChange={(event) => setSelectedId(event.target.value ? Number(event.target.value) : null)}>
               <option value="">{t.selectImport}</option>
@@ -335,7 +289,7 @@ export function App() {
             <label>{t.scenarioType}</label>
             <select value={scenarioOverride} onChange={(event) => setScenarioOverride(event.target.value as ChatScenario)} disabled={!selectedId}>
               {SCENARIO_OPTIONS.map((option) => (
-                <option value={option.value} key={option.value}>{language === "zh" ? option.zh : option.en}</option>
+                <option value={option.value} key={option.value}>{option.zh}</option>
               ))}
             </select>
           </div>
@@ -347,7 +301,7 @@ export function App() {
             <div className="date-shortcut-row">
               {DATE_RANGE_SHORTCUTS.map((shortcut) => (
                 <button type="button" key={shortcut.days} onClick={() => setDraftRange(recentDateRange(shortcut.days))}>
-                  {language === "zh" ? shortcut.zh : shortcut.en}
+                  {shortcut.zh}
                 </button>
               ))}
             </div>
@@ -368,10 +322,8 @@ export function App() {
           activeRoute={activeRoute}
           routeTitle={t[routeMeta.titleKey]}
           selectedImport={selectedImport}
-          language={language}
           t={t}
           shellError={error}
-          onExport={exportReport}
         />
       </AnalysisProvider>
     </main>
@@ -382,18 +334,14 @@ function AnalysisWorkspace({
   activeRoute,
   routeTitle,
   selectedImport,
-  language,
   t,
   shellError,
-  onExport,
 }: {
   activeRoute: AppRoute;
   routeTitle: string;
   selectedImport: ImportRecord | null;
-  language: Language;
   t: UiText;
   shellError: string | null;
-  onExport: () => void;
 }) {
   const { summary, loading, error, hasAnalysis, generateAnalysis, jobProgress } = useAnalysis();
   const Page = routePage(activeRoute);
@@ -404,12 +352,6 @@ function AnalysisWorkspace({
         <div>
           <h1>{routeTitle}</h1>
           <p>{selectedImport ? selectedImport.original_filename : t.noImportSelected}</p>
-        </div>
-        <div className="topbar-actions">
-          <button className="export-button" onClick={onExport} disabled={!selectedImport || !summary}>
-            <Download size={17} />
-            {t.export}
-          </button>
         </div>
       </header>
 
@@ -425,7 +367,7 @@ function AnalysisWorkspace({
         onGenerate={() => generateAnalysis(Boolean(summary))}
       >
         <Suspense fallback={<AnalysisSkeleton />}>
-          {activeRoute === "/dashboard" ? <Page t={t} /> : <Page locale={language} />}
+          {activeRoute === "/dashboard" ? <Page t={t} /> : <Page locale={APP_LOCALE} />}
         </Suspense>
       </AnalysisBoundary>
     </section>

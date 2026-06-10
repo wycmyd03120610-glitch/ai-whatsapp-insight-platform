@@ -35,7 +35,7 @@ export type DetailRow = {
   title: string;
   description?: string;
   meta?: string;
-  evidence?: Array<{ timestamp?: string; sender?: string | null; excerpt?: string; content?: string; message_id?: number | string } | string>;
+  evidence?: Array<{ timestamp?: string; sender?: string | null; excerpt?: string; content?: string; text?: string; message_id?: number | string; source_file?: string | null } | string>;
 };
 
 export type ModuleModel = {
@@ -209,7 +209,7 @@ export function buildEmotionModel(summary: AiSummary | null, locale: AnalysisLoc
   };
 }
 
-export function buildUsersModel(summary: AiSummary | null, overview: Overview | null, locale: AnalysisLocale = "en"): ModuleModel {
+export function buildUsersModel(summary: AiSummary | null, overview: Overview | null, locale: AnalysisLocale = "en", messages: Message[] = []): ModuleModel {
   const copy = MODULE_COPY[locale].users;
   const portraits = summary?.user_portraits;
   const topSenders = Object.entries(overview?.sender_counts ?? {})
@@ -245,7 +245,7 @@ export function buildUsersModel(summary: AiSummary | null, overview: Overview | 
       { label: copy.adLike, value: portraits?.suspected_ad_users?.length ?? 0 },
     ],
     detailsTitle: copy.detailsTitle,
-    details: keyUsers.map((user) => ({ title: user.username, description: user.reason, meta: `${user.message_count} ${copy.messagesUnit}`, evidence: user.evidence })),
+    details: keyUsers.map((user) => ({ title: user.username, description: user.reason, meta: `${user.message_count} ${copy.messagesUnit}`, evidence: userEvidence(user, messages) })),
     emptyText: copy.empty,
   };
 }
@@ -758,8 +758,16 @@ function evidenceFromMessages(messages: Message[]) {
     timestamp: message.timestamp,
     sender: message.sender,
     content: message.content,
-    message_id: message.id,
+    message_id: message.message_id ?? message.id,
+    source_file: message.source_file,
   }));
+}
+
+function userEvidence(user: { username: string; evidence?: unknown[] }, messages: Message[]) {
+  const directEvidence = Array.isArray(user.evidence) ? user.evidence : [];
+  const hasMessageEvidence = directEvidence.some((item) => item && typeof item === "object");
+  if (hasMessageEvidence) return directEvidence as DetailRow["evidence"];
+  return evidenceFromMessages(messagesBySender(messages, user.username));
 }
 
 function messagesByDate(messages: Message[], date: string) {

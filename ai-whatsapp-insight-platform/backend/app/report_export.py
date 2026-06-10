@@ -13,12 +13,6 @@ NO_DATA = "暂无数据"
 # Export modules must render from analysis_result.json only.
 report_sections = [
     "overview",
-    "ai_native_summary",
-    "ai_native_scene",
-    "ai_native_keywords",
-    "ai_native_sentiment",
-    "ai_native_risks",
-    "ai_native_recommendations",
     "daily_message_trend",
     "hourly_activity_distribution",
     "top_senders",

@@ -2,6 +2,7 @@
 import hashlib
 import io
 import json
+import os
 import re
 import uuid
 import zipfile
@@ -63,15 +64,23 @@ REPORT_EXPORT_DIR = BASE_DIR / "data" / "exports"
 REPORT_EXPORT_DIR.mkdir(parents=True, exist_ok=True)
 Base.metadata.create_all(bind=engine)
 
-app = FastAPI(title="AI WhatsApp Insight Platform")
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=[
+
+def _allowed_cors_origins() -> list[str]:
+    default_origins = [
         "http://localhost:5179",
         "http://127.0.0.1:5179",
         "http://localhost:5180",
         "http://127.0.0.1:5180",
-    ],
+    ]
+    configured = os.getenv("AI_WHATSAPP_CORS_ORIGINS", "")
+    extra_origins = [origin.strip().rstrip("/") for origin in configured.split(",") if origin.strip()]
+    return list(dict.fromkeys(default_origins + extra_origins))
+
+
+app = FastAPI(title="AI WhatsApp Insight Platform")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=_allowed_cors_origins(),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -161,12 +170,16 @@ def list_import_senders(import_id: int, db: Session = Depends(get_db)):
     _get_import_or_404(import_id, db)
     rows = (
         db.query(Message.sender)
-        .filter(Message.import_id == import_id, Message.sender.is_not(None))
+        .filter(
+            Message.import_id == import_id,
+            Message.sender.is_not(None),
+            Message.sender.notin_(["", "system", "unknown"]),
+        )
         .group_by(Message.sender)
         .order_by(func.count(Message.id).desc(), Message.sender.asc())
         .all()
     )
-    return [sender for (sender,) in rows if sender]
+    return [sender for (sender,) in rows if _is_selectable_sender(sender)]
 
 
 @app.delete(f"{API_PREFIX}/imports/{{import_id}}")
@@ -1234,6 +1247,11 @@ def _render_ai_summary_markdown(summary: dict) -> str:
 
 def _message_type_label(message_type: str) -> str:
     return {"text": "text", "media": "media", "system": "system"}.get(message_type, message_type)
+
+
+def _is_selectable_sender(sender: Optional[str]) -> bool:
+    normalized = (sender or "").strip().lower()
+    return normalized not in {"", "system", "unknown"}
 
 
 def _export_headers(report_data: dict, ext: str) -> dict[str, str]:

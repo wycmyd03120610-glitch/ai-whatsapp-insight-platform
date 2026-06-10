@@ -20,7 +20,7 @@ function Free-Port {
         [int]$Port
     )
 
-    $processIds = Get-NetTCPConnection -LocalPort $Port -ErrorAction SilentlyContinue |
+    $processIds = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue |
         Select-Object -ExpandProperty OwningProcess -Unique |
         Where-Object { $_ -and $_ -ne 0 }
 
@@ -31,14 +31,19 @@ function Free-Port {
     Write-Host "正在释放端口 $Port..."
 
     foreach ($processId in $processIds) {
-        & taskkill /PID $processId /F | Out-Null
+        Stop-Process -Id $processId -Force -ErrorAction SilentlyContinue
     }
 
-    Start-Sleep -Milliseconds 500
-
-    $remainingProcessIds = Get-NetTCPConnection -LocalPort $Port -ErrorAction SilentlyContinue |
-        Select-Object -ExpandProperty OwningProcess -Unique |
-        Where-Object { $_ -and $_ -ne 0 }
+    $remainingProcessIds = @()
+    for ($attempt = 0; $attempt -lt 10; $attempt += 1) {
+        Start-Sleep -Milliseconds 300
+        $remainingProcessIds = Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue |
+            Select-Object -ExpandProperty OwningProcess -Unique |
+            Where-Object { $_ -and $_ -ne 0 }
+        if (-not $remainingProcessIds) {
+            break
+        }
+    }
 
     if ($remainingProcessIds) {
         throw "端口 $Port 释放失败"
@@ -86,16 +91,24 @@ $pythonCommand = Resolve-PythonCommand
 
 $backendCommand = @"
 Set-Location -LiteralPath $quotedBackendDir
-if ((Test-Path '.venv') -and -not (& '.\.venv\Scripts\python.exe' --version 2>`$null)) {
+function Test-LocalPython {
+    try {
+        & '.\.venv\Scripts\python.exe' --version *> `$null
+        return `$LASTEXITCODE -eq 0
+    }
+    catch {
+        return `$false
+    }
+}
+if ((Test-Path '.venv') -and -not (Test-LocalPython)) {
     Write-Host '检测到 backend .venv 已失效，正在重建...'
     Remove-Item -LiteralPath '.venv' -Recurse -Force
 }
 if (-not (Test-Path '.venv')) {
     $pythonCommand -m venv .venv
 }
-& '.\.venv\Scripts\Activate.ps1'
-python -m pip install -r requirements.txt
-uvicorn app.main:app --host 127.0.0.1 --port 8721 --reload
+& '.\.venv\Scripts\python.exe' -m pip install -r requirements.txt
+& '.\.venv\Scripts\python.exe' -m uvicorn app.main:app --host 127.0.0.1 --port 8721 --reload
 "@
 
 $frontendCommand = @"
